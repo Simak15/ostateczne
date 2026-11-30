@@ -1,0 +1,42 @@
+name: Windows (Planer.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Przygotuj pliki aplikacji
+        shell: bash
+        run: |
+          mkdir -p build/www
+          cp win/main.js win/package.json build/
+          for f in * .[!.]*; do
+            case "$f" in build|win|.github|.git|node_modules) ;; *) [ -e "$f" ] && cp -r "$f" build/www/ ;; esac
+          done
+          ls build/www
+
+      - name: Zbuduj instalator i wersję przenośną
+        working-directory: build
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
+
+      - name: Wyślij pliki .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Planer-Windows
+          path: build/dist/*.exe
+          if-no-files-found: error
